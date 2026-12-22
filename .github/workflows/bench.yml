@@ -1,35 +1,7 @@
 name: patchci phase 0 bench
-on: { push: { branches: [patchci-bench] } }
+on: { push: { branches: [patchci-bench-rerun2] } }
 permissions: { contents: read }
 jobs:
-  android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        off: [0, 5, 10]
-        app:
-          - { id: wikipedia-android, repo: wikimedia/apps-android-wikipedia, branch: main, task: ":app:assembleDevDebug", java: "25" }
-          - { id: pocketcasts-android, repo: Automattic/pocket-casts-android, branch: main, task: ":app:assembleDebug", java: "21" }
-          - { id: duckduckgo-android, repo: duckduckgo/Android, branch: develop, task: ":app:assembleInternalDebug", java: "21", args: "-Pforce-default-variant" }
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "${{ matrix.app.java }}" }
-      - run: |
-          mkdir repos; /usr/bin/time -f "checkout_depth1 %es" git clone -q --depth 1 -b ${{ matrix.app.branch }} https://github.com/${{ matrix.app.repo }} /tmp/d1
-          git clone -q --single-branch -b ${{ matrix.app.branch }} --shallow-since=2026-11-15 https://github.com/${{ matrix.app.repo }} repos/${{ matrix.app.id }}
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          nproc; free -g | head -2
-      - env: { GRADLE_ARGS: "${{ matrix.app.args }}" }
-        run: python3 bench_android.py ${{ matrix.app.id }} ${{ matrix.app.task }} "$JAVA_HOME" 5 ${{ matrix.off }}
-      - if: always()
-        run: tail -n 60 logs/*/clean-cold.log || true
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "${{ matrix.app.id }}-${{ matrix.off }}", path: "logs\ndata/bench-*.jsonl" }
   ios:
     runs-on: xcode-27
     timeout-minutes: 240
@@ -38,8 +10,6 @@ jobs:
       matrix:
         off: [0, 5, 10]
         app:
-          - { id: wikipedia-ios, repo: wikimedia/wikipedia-ios, branch: main, dir: ".", proj: Wikipedia.xcodeproj, scheme: Wikipedia, conf: Debug }
-          - { id: firefox-ios, repo: mozilla-mobile/firefox-ios, branch: main, dir: firefox-ios, proj: Client.xcodeproj, scheme: Fennec, conf: Debug }
           - { id: duckduckgo-ios, repo: duckduckgo/apple-browsers, branch: main, dir: iOS, proj: DuckDuckGo-iOS.xcodeproj, scheme: "iOS Browser", conf: Debug }
     steps:
       - uses: actions/checkout@v4
