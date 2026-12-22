@@ -1,0 +1,9 @@
+import org.gradle.api.services.*
+import org.gradle.tooling.events.*
+import org.gradle.tooling.events.task.*
+abstract class T implements BuildService<BuildServiceParameters.None>, OperationCompletionListener {
+  void onFinish(FinishEvent e) { if (e instanceof TaskFinishEvent) { def r=e.result
+    def o = r instanceof TaskSuccessResult ? (r.fromCache?'CACHE':(r.upToDate?'UTD':'RUN')) : r.class.simpleName
+    new File(System.getenv('TASKLOG')) << "${e.descriptor.taskPath}\t${o}\t${r.startTime}\t${r.endTime}\n" } } }
+def p = gradle.sharedServices.registerIfAbsent('t3timing', T) {}
+gradle.projectsEvaluated { gradle.rootProject.services.get(org.gradle.build.event.BuildEventsListenerRegistry).onTaskCompletion(p) }
