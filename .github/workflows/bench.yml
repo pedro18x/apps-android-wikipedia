@@ -1,5 +1,5 @@
 name: patchci phase 0 bench
-on: { push: { branches: [patchci-bench] } }
+on: { push: { branches: [patchci-bench-rerun1] } }
 permissions: { contents: read }
 jobs:
   android:
@@ -8,11 +8,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        off: [0, 5, 10]
+        off: [10]
         app:
           - { id: wikipedia-android, repo: wikimedia/apps-android-wikipedia, branch: main, task: ":app:assembleDevDebug", java: "25" }
-          - { id: pocketcasts-android, repo: Automattic/pocket-casts-android, branch: main, task: ":app:assembleDebug", java: "21" }
-          - { id: duckduckgo-android, repo: duckduckgo/Android, branch: develop, task: ":app:assembleInternalDebug", java: "21", args: "-Pforce-default-variant" }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -39,8 +37,6 @@ jobs:
         off: [0, 5, 10]
         app:
           - { id: wikipedia-ios, repo: wikimedia/wikipedia-ios, branch: main, dir: ".", proj: Wikipedia.xcodeproj, scheme: Wikipedia, conf: Debug }
-          - { id: firefox-ios, repo: mozilla-mobile/firefox-ios, branch: main, dir: firefox-ios, proj: Client.xcodeproj, scheme: Fennec, conf: Debug }
-          - { id: duckduckgo-ios, repo: duckduckgo/apple-browsers, branch: main, dir: iOS, proj: DuckDuckGo-iOS.xcodeproj, scheme: "iOS Browser", conf: Debug }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
