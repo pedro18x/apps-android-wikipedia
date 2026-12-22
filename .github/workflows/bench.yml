@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        off: [10]
+        off: [0]
         app:
           - { id: firefox-ios, repo: mozilla-mobile/firefox-ios, branch: main, dir: firefox-ios, proj: Client.xcodeproj, scheme: Fennec, conf: Debug }
     steps:
