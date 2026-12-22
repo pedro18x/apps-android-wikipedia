@@ -15,6 +15,7 @@ jobs:
           - { id: duckduckgo-android, repo: duckduckgo/Android, branch: develop, task: ":app:assembleInternalDebug", java: "21", args: "-Pforce-default-variant" }
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "${{ matrix.app.java }}" }
       - run: |
@@ -42,6 +43,7 @@ jobs:
           - { id: duckduckgo-ios, repo: duckduckgo/apple-browsers, branch: main, dir: iOS, proj: DuckDuckGo-iOS.xcodeproj, scheme: "iOS Browser", conf: Debug }
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - run: |
           xcodebuild -version; sysctl -n hw.ncpu hw.memsize; mkdir repos
           s=$(date +%s); git clone -q --depth 1 -b ${{ matrix.app.branch }} https://github.com/${{ matrix.app.repo }} /tmp/d1; echo "checkout_depth1 $(( $(date +%s)-s ))s"

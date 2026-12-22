@@ -35,7 +35,9 @@ prs=[p for p in json.load(open(f"{R}/data/prs-{ID}.json"))][OFF:OFF+N][::-1]
 shas=[p["mergeCommit"]["oid"] for p in prs]; base=sh(f"git -C {SRC} rev-parse {shas[0]}^1")
 shutil.rmtree(GH,ignore_errors=True); shutil.rmtree(W,ignore_errors=True)
 print("checkout",round(checkout(base),1))
-if build("clean-cold",base): sys.exit("clean build failed, see log")
+if build("clean-cold",base):
+    print("cold build failed, retrying once from empty caches",flush=True); shutil.rmtree(GH,ignore_errors=True); checkout(base); shutil.rmtree(f"{W}/.gradle",ignore_errors=True)
+    if build("clean-cold-retry",base): sys.exit("clean build failed twice, see log")
 shutil.rmtree(f"{GH}/caches/build-cache-1",ignore_errors=True); checkout(base); shutil.rmtree(f"{W}/.gradle",ignore_errors=True)
 build("clean-depscached",base)
 du=lambda d: int(sh(f"du -sk {d}|cut -f1")) if os.path.isdir(d) else None
