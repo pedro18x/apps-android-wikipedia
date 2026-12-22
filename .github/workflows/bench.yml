@@ -18,7 +18,9 @@ jobs:
           xcodebuild -version; sysctl -n hw.ncpu hw.memsize; mkdir repos
           s=$(date +%s); git clone -q --depth 1 -b ${{ matrix.app.branch }} https://github.com/${{ matrix.app.repo }} /tmp/d1; echo "checkout_depth1 $(( $(date +%s)-s ))s"
           git clone -q --single-branch -b ${{ matrix.app.branch }} --shallow-since=2026-11-15 https://github.com/${{ matrix.app.repo }} repos/${{ matrix.app.id }}
-      - run: python3 bench_ios.py ${{ matrix.app.id }} "${{ matrix.app.dir }}" ${{ matrix.app.proj }} "${{ matrix.app.scheme }}" ${{ matrix.app.conf }} 5 ${{ matrix.off }}
+      # DuckDuckGo's simulator workaround script needs an OS version, which a generic destination does not set
+      - env: { XC_ARGS: "TARGET_DEVICE_OS_VERSION=27.1" }
+        run: python3 bench_ios.py ${{ matrix.app.id }} "${{ matrix.app.dir }}" ${{ matrix.app.proj }} "${{ matrix.app.scheme }}" ${{ matrix.app.conf }} 5 ${{ matrix.off }}
       - if: always()
         run: grep -hE "error:|BUILD FAILED" logs/*/clean-cold*.log | sort | uniq -c | head -40 || true
       - if: always()

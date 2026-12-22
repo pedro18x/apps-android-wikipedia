@@ -13,7 +13,7 @@ def checkout(sha):
 def xb(log,extra):
     c=f"xcodebuild -project '{PROJ}' -scheme '{SCHEME}' -configuration {CONF} -destination 'generic/platform=iOS Simulator' -derivedDataPath {DD} -clonedSourcePackagesDirPath {SPM} -onlyUsePackageVersionsFromResolvedFile -skipMacroValidation -skipPackagePluginValidation {extra}"
     t=time.time(); rc=sp.run(c,shell=True,cwd=f"{W}/{PD}",stdout=open(log,"w"),stderr=sp.STDOUT).returncode; return rc,round(time.time()-t,1)
-SET="ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO PROVISIONING_PROFILE_SPECIFIER= DEVELOPMENT_TEAM= -showBuildTimingSummary"
+SET="ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO PROVISIONING_PROFILE_SPECIFIER= DEVELOPMENT_TEAM= -showBuildTimingSummary "+os.environ.get("XC_ARGS","")
 def build(label,sha,co,cache):
     shutil.rmtree(DD,ignore_errors=True); lr=f"{LOG}/{label}.resolve.log"; lb=f"{LOG}/{label}.log"
     _,dep=xb(lr,"-resolvePackageDependencies"); C=f"COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH={CAS} COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES" if cache else "COMPILATION_CACHE_ENABLE_CACHING=NO"
