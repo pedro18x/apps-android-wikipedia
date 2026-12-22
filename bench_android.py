@@ -5,11 +5,14 @@ R=os.getcwd(); SRC=f"{R}/repos/{ID}"; W=f"{R}/work/{ID}"; GH=f"{R}/work/gh-{ID}"
 OUT=f"{R}/data/bench-{ID}.jsonl"; env=dict(os.environ,JAVA_HOME=JH,GRADLE_USER_HOME=GH,ANDROID_HOME=os.environ.get("ANDROID_HOME") or os.path.expanduser("~/Library/Android/sdk"))
 env.pop("CI",None)
 def sh(c,**k): return sp.run(c,shell=True,check=True,capture_output=True,text=True,**k).stdout.strip()
-def checkout(sha):
-    cc=f"{R}/work/cc-{ID}"; shutil.rmtree(cc,ignore_errors=True)
-    if os.path.isdir(f"{W}/.gradle/configuration-cache"): shutil.move(f"{W}/.gradle/configuration-cache",cc)
+KEEP=(".gradle/configuration-cache","build-cache") # caches a project keeps inside its checkout; CI would restore them (DuckDuckGo sets build-cache/ as its local build cache)
+def checkout(sha,keep=True):
+    st=f"{R}/work/keep-{ID}"; shutil.rmtree(st,ignore_errors=True); os.makedirs(st)
+    for i,k in enumerate(KEEP):
+        if keep and os.path.isdir(f"{W}/{k}"): shutil.move(f"{W}/{k}",f"{st}/{i}")
     shutil.rmtree(W,ignore_errors=True); t=time.time(); sh(f"git clone -q --shared --no-checkout {SRC} {W} && git -C {W} checkout -q {sha}"); d=time.time()-t
-    if os.path.isdir(cc): os.makedirs(f"{W}/.gradle",exist_ok=True); shutil.move(cc,f"{W}/.gradle/configuration-cache")
+    for i,k in enumerate(KEEP):
+        if os.path.isdir(f"{st}/{i}"): os.makedirs(os.path.dirname(f"{W}/{k}"),exist_ok=True); shutil.move(f"{st}/{i}",f"{W}/{k}")
     prep=f"{R}/prep-{ID}.sh"
     if os.path.exists(prep): sh(f"bash {prep}",cwd=W)
     return d
@@ -19,9 +22,9 @@ def bucket(n):
     if re.search(r"^merge.*Dex|mergeProjectDex|mergeLibDex|mergeExtDex|JavaRes|NativeLibs|link|checkDebugDup",n,re.I): return "link"
     return "compile"
 def build(label,sha,extra=""):
-    tl=f"{LOG}/{label}.tasks"; open(tl,"w").close(); e=dict(env,TASKLOG=tl); sp.run("rm -rf "+f"{W}/build",shell=True)
+    tl=f"{R}/work/current.tasks"; open(tl,"w").close(); e=dict(env,TASKLOG=tl); sp.run("rm -rf "+f"{W}/build",shell=True)
     t=time.time(); p=sp.run(f"./gradlew {TASK} --no-daemon --build-cache --configuration-cache --console=plain {ARGS} -I {R}/timing.init.gradle {extra}",shell=True,cwd=W,env=e,stdout=open(f"{LOG}/{label}.log","w"),stderr=sp.STDOUT); wall=time.time()-t
-    rows=[l.rstrip("\n").split("\t") for l in open(tl)]; r={}
+    shutil.copy(tl,f"{LOG}/{label}.tasks"); rows=sorted({tuple(l.rstrip("\n").split("\t")) for l in open(tl)}); r={}
     spans={}
     for n,o,s,f in rows: r[o]=r.get(o,0)+1; spans.setdefault(bucket(n),[]).append((int(s),int(f)))
     def union(iv):
@@ -35,11 +38,11 @@ prs=[p for p in json.load(open(f"{R}/data/prs-{ID}.json"))][OFF:OFF+N][::-1]
 shas=[p["mergeCommit"]["oid"] for p in prs]; base=sh(f"git -C {SRC} rev-parse {shas[0]}^1")
 shutil.rmtree(GH,ignore_errors=True); shutil.rmtree(W,ignore_errors=True)
 print("checkout",round(checkout(base),1))
-if build("clean-cold",base):
-    print("cold build failed, retrying once from empty caches",flush=True); shutil.rmtree(GH,ignore_errors=True); checkout(base); shutil.rmtree(f"{W}/.gradle",ignore_errors=True)
-    if build("clean-cold-retry",base): sys.exit("clean build failed twice, see log")
-shutil.rmtree(f"{GH}/caches/build-cache-1",ignore_errors=True); checkout(base); shutil.rmtree(f"{W}/.gradle",ignore_errors=True)
+if build("clean-cold",base,"--no-build-cache"):
+    print("cold build failed, retrying once from empty caches",flush=True); shutil.rmtree(GH,ignore_errors=True); checkout(base,False)
+    if build("clean-cold-retry",base,"--no-build-cache"): sys.exit("clean build failed twice, see log")
+shutil.rmtree(f"{GH}/caches/build-cache-1",ignore_errors=True); checkout(base,False)
 build("clean-depscached",base)
 du=lambda d: int(sh(f"du -sk {d}|cut -f1")) if os.path.isdir(d) else None
-print(json.dumps(dict(app=ID,label="sizes",build_cache_kb=du(f"{GH}/caches/build-cache-1"),deps_kb=du(f"{GH}/caches/modules-2"),cores=os.cpu_count())),flush=True)
+print(json.dumps(dict(app=ID,label="sizes",build_cache_kb=du(f"{GH}/caches/build-cache-1") or du(f"{W}/build-cache"),deps_kb=du(f"{GH}/caches/modules-2"),cores=os.cpu_count())),flush=True)
 for p,s in zip(prs,shas): checkout(s); build(f"pr{p['number']}",s)

@@ -1,28 +1,30 @@
 name: patchci phase 0 bench
-on: { push: { branches: [patchci-bench-rerun2] } }
+on: { push: { branches: [patchci-bench-rerun3] } }
 permissions: { contents: read }
 jobs:
-  ios:
-    runs-on: xcode-27
-    timeout-minutes: 240
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
         off: [0, 5, 10]
         app:
-          - { id: duckduckgo-ios, repo: duckduckgo/apple-browsers, branch: main, dir: iOS, proj: DuckDuckGo-iOS.xcodeproj, scheme: "iOS Browser", conf: Debug }
+          - { id: duckduckgo-android, repo: duckduckgo/Android, branch: develop, task: ":app:assembleInternalDebug", java: "21", args: "-Pforce-default-variant" }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "${{ matrix.app.java }}" }
       - run: |
-          xcodebuild -version; sysctl -n hw.ncpu hw.memsize; mkdir repos
-          s=$(date +%s); git clone -q --depth 1 -b ${{ matrix.app.branch }} https://github.com/${{ matrix.app.repo }} /tmp/d1; echo "checkout_depth1 $(( $(date +%s)-s ))s"
+          mkdir repos; /usr/bin/time -f "checkout_depth1 %es" git clone -q --depth 1 -b ${{ matrix.app.branch }} https://github.com/${{ matrix.app.repo }} /tmp/d1
           git clone -q --single-branch -b ${{ matrix.app.branch }} --shallow-since=2026-11-15 https://github.com/${{ matrix.app.repo }} repos/${{ matrix.app.id }}
-      # DuckDuckGo's simulator workaround script needs an OS version, which a generic destination does not set
-      - env: { XC_ARGS: "TARGET_DEVICE_OS_VERSION=27.1" }
-        run: python3 bench_ios.py ${{ matrix.app.id }} "${{ matrix.app.dir }}" ${{ matrix.app.proj }} "${{ matrix.app.scheme }}" ${{ matrix.app.conf }} 5 ${{ matrix.off }}
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          nproc; free -g | head -2
+      - env: { GRADLE_ARGS: "${{ matrix.app.args }}" }
+        run: python3 bench_android.py ${{ matrix.app.id }} ${{ matrix.app.task }} "$JAVA_HOME" 5 ${{ matrix.off }}
       - if: always()
-        run: grep -hE "error:|BUILD FAILED" logs/*/clean-cold*.log | sort | uniq -c | head -40 || true
+        run: tail -n 60 logs/*/clean-cold.log || true
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.app.id }}-${{ matrix.off }}", path: "logs\ndata/bench-*.jsonl" }
